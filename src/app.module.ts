@@ -11,7 +11,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
   imports: [ConfigModule.forRoot({
     envFilePath: resolve('./config/.env.development'),
     isGlobal: true,
-  }), MongooseModule.forRoot(process.env.DB_URI as string),EventEmitterModule.forRoot() ,AuthenticationModule],
+  }), MongooseModule.forRoot(process.env.DB_URI as string , {serverSelectionTimeoutMS : 30000}),EventEmitterModule.forRoot() ,AuthenticationModule],
   controllers: [AppController],
   providers: [AppService],
 })

@@ -1,11 +1,13 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import { JwtService } from "@nestjs/jwt";
-import { IUser, ProviderEnum } from "src/DB/interfaces";
-import { UserRepository } from "src/DB/repositories";
-import { HashingText } from "src/utilis/security/hashing.security";
+import { IUser } from "src/DB";
+import { UserRepository } from "src/DB";
+import { HashingText, LoginCredentialsResponse } from "src/common";
 import { OAuth2Client, type TokenPayload } from "google-auth-library";
-import { otpGenerator } from "src/utilis/security/otp";
+import { otpGenerator } from "src/common";
+import { SignUpDto } from "./dto/auth.dto";
+import { ProviderEnum } from "src/common";
 
 
 @Injectable()
@@ -33,7 +35,7 @@ export class AuthenticationService {
         return payload;
     }
 
-    async signup(data: IUser) {
+    async signup(data: SignUpDto) {
         const { firstName, lastName, email, gender, password }: Partial<IUser> = data;
 
         const existUser = await this.userRepository.findOne({
@@ -56,7 +58,7 @@ export class AuthenticationService {
                 password: await this.hashingService.generateHash({ plainText: password }),
                 confirmEmailOtp: await this.hashingService.generateHash({ plainText: String(otp) }),
                 confirmEmailOtpExpire: otpExpire,
-                provider : ProviderEnum.system,
+                provider: ProviderEnum.system,
             }]
         })
 
@@ -67,7 +69,7 @@ export class AuthenticationService {
         return user;
     }
 
-    async confirmEmail(data: IUser) {
+    async confirmEmail(data: SignUpDto) {
         const { email, otp }: Partial<IUser> = data;
 
         const user = await this.userRepository.findOne({
@@ -97,7 +99,7 @@ export class AuthenticationService {
         return confirmedEmail
     }
 
-    async login(data: IUser): Promise<{ access_token: string }> {
+    async login(data: SignUpDto): Promise<LoginCredentialsResponse> {
         const { email, password }: Partial<IUser> = data;
 
         const user = await this.userRepository.findOne({
@@ -119,7 +121,10 @@ export class AuthenticationService {
         const credentials = { sub: user?._id, userName: user?.firstName }
 
 
-        return { access_token: await this.jwtService.signAsync(credentials) }
+        return {
+            access_token: await this.jwtService.signAsync(credentials),
+            refresh_token: await this.jwtService.signAsync(credentials)
+        }
     }
 
     async sendForgotCode(data: IUser) {
@@ -222,12 +227,12 @@ export class AuthenticationService {
         }
 
         const newUser = await this.userRepository.create({
-            data :[{
-                firstName : given_name ,
-                lastName : family_name,
-                email : email,
-                confirmedAt : new Date(),
-                provider : ProviderEnum.google
+            data: [{
+                firstName: given_name,
+                lastName: family_name,
+                email: email,
+                confirmedAt: new Date(),
+                provider: ProviderEnum.google
             }]
         })
 
@@ -242,7 +247,7 @@ export class AuthenticationService {
         const { idToken } = data;
         const { email } = await this.verifyGmailAccount(idToken);
 
-        const user = await this.userRepository.findOne({ filter: { email , provider : ProviderEnum.google} })
+        const user = await this.userRepository.findOne({ filter: { email, provider: ProviderEnum.google } })
 
         if (!user) {
             throw new NotFoundException("email dose not exist or registered with another provider")

@@ -4,14 +4,14 @@ import {
     HydratedDocument,
     Model,
     MongooseUpdateQueryOptions,
+    PopulateOptions,
     ProjectionType,
     QueryOptions,
     RootFilterQuery,
+    Types,
     UpdateQuery,
     UpdateWriteOpResult
 } from "mongoose";
-
-
 
 
 
@@ -67,6 +67,43 @@ export abstract class DataBaseRepository<TDocument> {
         return await doc.exec();
     }
 
+    async paginate({
+        filter,
+        select,
+        options = {},
+        page = "all",
+        size,
+    }: {
+        filter?: RootFilterQuery<TDocument>;
+        select?: ProjectionType<TDocument> | undefined;
+        options?: QueryOptions<TDocument> | undefined;
+        page?: number | "all";
+        size?: number;
+    }): Promise<any> {
+        let doc_count: number | undefined = undefined;
+        let pages: number = 1;
+        if (page != "all") {
+            page = Math.floor(page < 1 ? 1 : page);
+            options.limit = Math.floor(size || Number(process.env.PAGE_SIZE) || 2);
+            options.skip = (page - 1) * options.limit;
+            doc_count = await this.model.countDocuments(filter);
+            pages = Math.ceil(doc_count / options.limit);
+        }
+        const result = await this.find({
+            filter: filter || {},
+            select,
+            options,
+        });
+
+        return {
+            doc_count,
+            pages,
+            currentPage: page,
+            limit: options.limit,
+            result,
+        };
+    }
+
     async findOneAndUpdate({
         filter = {},
         update = {},
@@ -85,6 +122,48 @@ export abstract class DataBaseRepository<TDocument> {
             { ...update, $inc: { __v: 1 } },
             options
         );
+    }
+
+    async findByIdAndUpdate({
+        id,
+        update,
+        options = { new: true }
+    }: {
+        id: Types.ObjectId,
+        update: UpdateQuery<TDocument>,
+        options: QueryOptions<TDocument> | null
+    }): Promise<TDocument | null> {
+        return await this.model.findByIdAndUpdate(
+            id,
+            { ...update, $inc: { _v: 1 } },
+            options
+
+        );
+
+    }
+
+    async findById({
+        id,
+        options,
+        select,
+    }: {
+        id: Types.ObjectId;
+        options?: QueryOptions<TDocument> | null;
+        select?: ProjectionType<TDocument> | null;
+    }): Promise<TDocument | null> {
+        let query = this.model.findById(id).select(select || '');
+
+        if (options?.populate) {
+            query = query.populate(options.populate as PopulateOptions[]);
+        }
+
+        if (options) {
+            query.setOptions(options);
+        }
+
+        const doc = await query.exec();
+
+        return doc;
     }
 
     async updateOne({

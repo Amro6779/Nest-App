@@ -1,5 +1,5 @@
 import { DataBaseRepository } from "./database.repository";
-import {IUser as TDocument} from '../interfaces/user.interface'
+import { HUserDocument as TDocument} from '../models'
 import { Model } from "mongoose";
 import { Injectable } from "@nestjs/common";
 import { InjectModel } from "@nestjs/mongoose";

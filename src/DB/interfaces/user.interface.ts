@@ -1,19 +1,7 @@
 import { Types } from 'mongoose';
+import { genderEnum, ProviderEnum, RoleEnum } from 'src/common/enums';
 
-export enum genderEnum {
-    male = 'male',
-    female = 'female'
-}
 
-export enum RoleEnum {
-    user = 'user',
-    admin = 'admin'
-}
-
-export enum ProviderEnum {
-    google = 'google',
-    system = 'system'
-}
 
 export interface IUser {
     _id: Types.ObjectId;

@@ -1,0 +1,18 @@
+import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from "@nestjs/common";
+import { Observable, tap } from "rxjs";
+
+
+
+
+
+@Injectable()
+export class PreferredLanguageInterceptor implements NestInterceptor {
+    intercept(context: ExecutionContext, next: CallHandler<any>): Observable<any> {
+
+        context.switchToHttp().getRequest().headers['accept-language'] =
+            context.switchToHttp().getRequest().credentials.user.preferredLanguage ??
+            context.switchToHttp().getRequest().headers['accept-language'];
+
+        return next.handle().pipe(tap(() => { console.log(`Done`) }))
+    }
+}

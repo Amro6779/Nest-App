@@ -1,53 +1,53 @@
-import { Prop, Schema, SchemaFactory} from '@nestjs/mongoose'
+import { MongooseModule, Prop, Schema, SchemaFactory, Virtual } from '@nestjs/mongoose'
 import { HydratedDocument } from "mongoose";
-import {IUser ,genderEnum, ProviderEnum, RoleEnum } from "../interfaces/user.interface";
+import { IUser } from "../interfaces/user.interface";
+import { genderEnum, LanguageEnum, ProviderEnum, RoleEnum } from 'src/common/enums';
 
 
-export type HUserDocument = HydratedDocument<IUser>;
 
-@Schema({ timestamps: true, toObject: { virtuals: true }, toJSON: { virtuals: true } })
+@Schema({ timestamps: true, strictQuery: true, toObject: { virtuals: true }, toJSON: { virtuals: true } })
 export class User {
-    @Prop({ required: true, minLength: 2, maxLength: 20 })
+    @Prop({ required: true, minLength: 2, maxLength: 20, trim: true })
     firstName: string
 
     @Prop({ required: true, minLength: 2, maxLength: 20 })
     lastName: string
 
-    // @Virtual({
-    //     set: function (this : HUserDocument , value : string){
-    //         const [firstName , lastName] = value.split(" ")||[];
-    //         this.set({firstName , lastName})
-    //     },
-    //     get: function (this: HUserDocument) {
-    //         return `${this.firstName} ${this.lastName}`
-    //     }
-    // })
-    // username:string
+    @Virtual({
+        set: function (this: HUserDocument, value: string) {
+            const [firstName, lastName] = value.split(" ") || [];
+            this.set({ firstName, lastName })
+        },
+        get: function (this: HUserDocument) {
+            return `${this.firstName} ${this.lastName}`
+        }
+    })
+    username: string
 
     @Prop({ required: true, unique: true })
     email: string
-    
+
     @Prop()
     confirmedAt: Date
 
-    
+
     @Prop({
         required: function (this: HUserDocument) {
             return this.provider === ProviderEnum.system
         }
     })
     confirmEmailOtp: string
-    
+
     @Prop({
         required: function (this: HUserDocument) {
             return this.provider === ProviderEnum.system
         }
     })
     confirmEmailOtpExpire: Date
-    
-    @Prop({ enum: ProviderEnum, default: ProviderEnum.system })
-    provider: string
-    
+
+    @Prop({ type: String, enum: ProviderEnum, default: ProviderEnum.system })
+    provider: ProviderEnum
+
     @Prop({
         required: function (this: HUserDocument) {
             return this.provider === ProviderEnum.system
@@ -61,11 +61,44 @@ export class User {
     @Prop()
     resetPasswordOtpExpire: Date
 
-    @Prop({ enum: genderEnum, default: genderEnum.male })
-    gender: string
+    @Prop({ type: String, enum: genderEnum, default: genderEnum.male })
+    gender: genderEnum
 
-    @Prop({ enum: RoleEnum, default: RoleEnum.user })
-    role: string
+    @Prop({ type: String, enum: RoleEnum, default: RoleEnum.user })
+    role: RoleEnum
+
+    @Prop({ type: String, enum: LanguageEnum, default: LanguageEnum.EN })
+    preferredLanguage: LanguageEnum
 }
 
+export type HUserDocument = HydratedDocument<IUser>;
 export const UserSchema = SchemaFactory.createForClass(User);
+
+// UserSchema.pre("save" , async function(next){
+//     if (this.isModified("password")) {
+//         this.password = await generateHash(this.password)
+//     }
+//     next()
+// })
+
+export const UserModel = MongooseModule.forFeature([{ name: User.name, schema: UserSchema }])
+
+
+// export const UserModel = MongooseModule.forFeature([
+//     { name: User.name,
+//        useFactory(){
+//             UserSchema.pre("save" , async function(next){
+//     if (this.isModified("password")) {
+//         this.password = await generateHash(this.password)
+//     }
+//     next()
+// })
+// return UserSchema;
+//         }
+//          }
+// ])
+
+
+
+
+
