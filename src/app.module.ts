@@ -6,12 +6,16 @@ import { resolve } from 'path';
 import { AuthenticationModule } from './modules/auth/auth.module';
 import { MongooseModule } from '@nestjs/mongoose';
 import { EventEmitterModule } from '@nestjs/event-emitter';
+import { BrandModule } from './modules/brand/brand.module';
+import { CategoryModule } from './modules/category/category.module';
+import { ProductModule } from './modules/product/product.module';
+import { CartModule } from './modules/cart/cart.module';
 
 @Module({
   imports: [ConfigModule.forRoot({
     envFilePath: resolve('./config/.env.development'),
     isGlobal: true,
-  }), MongooseModule.forRoot(process.env.DB_URI as string , {serverSelectionTimeoutMS : 30000}),EventEmitterModule.forRoot() ,AuthenticationModule],
+  }), MongooseModule.forRoot(process.env.DB_URI as string , {serverSelectionTimeoutMS : 30000}),EventEmitterModule.forRoot() ,AuthenticationModule, BrandModule, CategoryModule , ProductModule , CartModule],
   controllers: [AppController],
   providers: [AppService],
 })

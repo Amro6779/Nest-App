@@ -1,6 +1,5 @@
 import { IsEmail, IsNotEmpty, IsString, IsStrongPassword, ValidateIf} from "class-validator";
-import { IsMatched } from "src/common";
-import { genderEnum, ProviderEnum, RoleEnum } from "src/DB";
+import { genderEnum, IsMatched, ProviderEnum, RoleEnum } from "src/common";
 
 
 

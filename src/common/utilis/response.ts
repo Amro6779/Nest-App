@@ -1,0 +1,10 @@
+import { IResponse } from "src/DB";
+
+
+export const successResponse = <T = any>({
+    data,
+    message = 'Done',
+    statusCode = 200,
+}: IResponse = {}): IResponse<T> => { 
+    return {message , statusCode , data}
+}

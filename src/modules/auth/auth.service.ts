@@ -1,9 +1,9 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { EventEmitter2 } from "@nestjs/event-emitter";
 import { JwtService } from "@nestjs/jwt";
-import { IUser } from "src/DB";
+import { IOtp, IUser, OtpRepository } from "src/DB";
 import { UserRepository } from "src/DB";
-import { HashingText, LoginCredentialsResponse } from "src/common";
+import { HashingText, LoginCredentialsResponse, OtpEnum } from "src/common";
 import { OAuth2Client, type TokenPayload } from "google-auth-library";
 import { otpGenerator } from "src/common";
 import { SignUpDto } from "./dto/auth.dto";
@@ -17,6 +17,7 @@ export class AuthenticationService {
         private readonly userRepository: UserRepository,
         private readonly hashingService: HashingText,
         private readonly otpService: otpGenerator,
+        private readonly otpRepository: OtpRepository,
         private emailEvent: EventEmitter2,
         private jwtService: JwtService,
 
@@ -56,14 +57,31 @@ export class AuthenticationService {
                 email,
                 gender,
                 password: await this.hashingService.generateHash({ plainText: password }),
-                confirmEmailOtp: await this.hashingService.generateHash({ plainText: String(otp) }),
-                confirmEmailOtpExpire: otpExpire,
+                // confirmEmailOtp: ,
+                // confirmEmailOtpExpire: otpExpire,
                 provider: ProviderEnum.system,
             }]
         })
+        if (!user) {
+            throw new BadRequestException('could not create the user please try again')
+        }
 
 
-        this.emailEvent.emit("sendConfirmEmail", { email, otp })
+        const otpFromRepo = await this.otpRepository.create({
+            data: [{
+                code: await this.hashingService.generateHash({ plainText: String(otp) }),
+                expiredAt: otpExpire,
+                createdBy: (user as unknown as IUser)._id,
+                type: OtpEnum.ConfirmEmail
+            }]
+        })
+
+        if (!otpFromRepo) {
+            throw new BadRequestException("failed to create the otp number please try again later")
+        }
+
+
+        this.emailEvent.emit("sendConfirmEmail", { to: email, otp: (otpFromRepo as unknown as IOtp).code })
 
 
         return user;
@@ -84,7 +102,7 @@ export class AuthenticationService {
             throw new NotFoundException("user not found")
         }
 
-        if (! await this.hashingService.compareHash({ plainText: otp as string, hashValue: user.confirmEmailOtp as string })) {
+        if (! await this.hashingService.compareHash({ plainText: otp as unknown as string, hashValue: user.confirmEmailOtp as string })) {
             throw new BadRequestException("wrong otp number")
         }
 
@@ -139,21 +157,34 @@ export class AuthenticationService {
         const otp: number = this.otpService.otpGenerator();
         const otpExpire = Date.now() + 2 * 60 * 1000;
 
-        const result = await this.userRepository.updateOne({
-            filter: { email },
-            update: {
-                resetPasswordOtp: await this.hashingService.generateHash({ plainText: String(otp) }),
-                resetPasswordOtpExpires: otpExpire,
-            }
+        // const result = await this.userRepository.updateOne({
+        //     filter: { email },
+        //     update: {
+        //         resetPasswordOtp: await this.hashingService.generateHash({ plainText: String(otp) }),
+        //         resetPasswordOtpExpires: otpExpire,
+        //     }
+        // })
+
+        // if (!result) {
+        //     throw new BadRequestException("unable to send otp")
+        // }
+
+        const otpFromRepo = await this.otpRepository.create({
+            data: [{
+                code: await this.hashingService.generateHash({ plainText: String(otp) }),
+                expiredAt: new Date(otpExpire),
+                createdBy: (user as unknown as IUser)._id,
+                type: OtpEnum.ResetPassword
+            }]
         })
 
-        if (!result) {
-            throw new BadRequestException("unable to send otp")
+        if (!otpFromRepo) {
+            throw new BadRequestException("failed to create the otp number please try again later")
         }
 
-        this.emailEvent.emit('resetPassword', { email, otp });
+        this.emailEvent.emit('resetPassword', { to:email, otp:(otpFromRepo as unknown as IOtp).code });
 
-        return result
+        return ''
     }
 
     async verifyForgotCode(data: IUser) {
@@ -171,7 +202,7 @@ export class AuthenticationService {
             throw new NotFoundException("invalid account Due to not registered or invalid provider or unconfirmed account")
         }
 
-        if (!await this.hashingService.compareHash({ plainText: otp as string, hashValue: user?.resetPasswordOtp as string })) {
+        if (!await this.hashingService.compareHash({ plainText: otp as unknown as string, hashValue: user?.resetPasswordOtp as string })) {
             throw new BadRequestException("in-valid otp")
         }
 
@@ -193,7 +224,7 @@ export class AuthenticationService {
             throw new NotFoundException("invalid account Due to not registered or invalid provider or unconfirmed account")
         }
 
-        if (!await this.hashingService.compareHash({ plainText: otp as string, hashValue: user?.resetPasswordOtp as string })) {
+        if (!await this.hashingService.compareHash({ plainText: otp as unknown as string, hashValue: user?.resetPasswordOtp as string })) {
             throw new BadRequestException("in-valid otp")
         }
 

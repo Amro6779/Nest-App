@@ -79,7 +79,13 @@ export abstract class DataBaseRepository<TDocument> {
         options?: QueryOptions<TDocument> | undefined;
         page?: number | "all";
         size?: number;
-    }): Promise<any> {
+    }): Promise<{
+        doc_count?: number,
+        pages?: number,
+        currentPage?: number | undefined,
+        limit?: number,
+        result: TDocument[],
+    }> {
         let doc_count: number | undefined = undefined;
         let pages: number = 1;
         if (page != "all") {
@@ -98,7 +104,7 @@ export abstract class DataBaseRepository<TDocument> {
         return {
             doc_count,
             pages,
-            currentPage: page,
+            currentPage: page as number,
             limit: options.limit,
             result,
         };
@@ -107,15 +113,15 @@ export abstract class DataBaseRepository<TDocument> {
     async findOneAndUpdate({
         filter = {},
         update = {},
-        options,
+        options = { new: true },
     }: {
         filter: RootFilterQuery<TDocument>;
         update: UpdateQuery<TDocument>;
-        options?: QueryOptions | null;
+        options?: QueryOptions<TDocument> | null;
     }): Promise<HydratedDocument<TDocument> | null> {
         if (Array.isArray(update)) {
             update.push({ $set: { __v: { $add: ["__v", 1] } } });
-            return this.model.findByIdAndUpdate(filter, update, options);
+            return this.model.findOneAndUpdate(filter, update, options);
         }
         return await this.model.findOneAndUpdate(
             filter,
@@ -175,6 +181,13 @@ export abstract class DataBaseRepository<TDocument> {
         update: UpdateQuery<TDocument>;
         options?: MongooseUpdateQueryOptions<TDocument> | null;
     }): Promise<UpdateWriteOpResult> {
+        if (Array.isArray(update)) {
+            update.push({
+                $set: {
+                    _v: { $add: ['$__v', 1] }
+                }
+            })
+        }
         return await this.model.updateOne(
             filter || {},
             { ...update, $inc: { __v: 1 } },
@@ -196,5 +209,13 @@ export abstract class DataBaseRepository<TDocument> {
         filter: RootFilterQuery<TDocument>;
     }): Promise<DeleteResult> {
         return await this.model.deleteMany(filter);
+    }
+
+    async findOneAndDelete({
+        filter = {},
+    }: {
+        filter: RootFilterQuery<TDocument>;
+    }): Promise<HydratedDocument<TDocument> | null> {
+        return await this.model.findOneAndDelete(filter || {});
     }
 }

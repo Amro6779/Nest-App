@@ -1,8 +1,7 @@
-import { Body, Controller, Patch, Post, UseGuards, ValidationPipe } from "@nestjs/common";
+import { Body, Controller, Patch, Post, ValidationPipe } from "@nestjs/common";
 import { AuthenticationService, } from "./auth.service";
 import type { IUser } from "src/DB";
 import { UpdateResult } from "mongoose";
-import { AuthGuard } from "./auth.guard";
 import { SignUpDto } from "./dto/auth.dto";
 import { LoginResponse } from "./entities";
 
