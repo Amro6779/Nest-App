@@ -80,7 +80,6 @@ CategorySchema.pre(['deleteOne' , 'deleteMany'] , async function (next) {
         
         const MongooseRegistry = CategoryModel.base.models;
         
-        // Get the Model for Products and Brands.
         const ProductModel = MongooseRegistry['Product'] as any; 
         const BrandModel = MongooseRegistry['Brand'] as any;     
 
